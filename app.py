@@ -11,8 +11,17 @@ HIGH_NUMBER_RANGE = range(81, 101)
 NUMBER_RANGE = range(1, 101)
 
 
-def new_game(mode: str, player_one: str, player_two: str) -> dict:
-    traps = set(random.sample(list(HIGH_NUMBER_RANGE), HIGH_TRAP_COUNT))
+def new_game(
+    mode: str,
+    player_one: str,
+    player_two: str,
+    force_100_trap: bool = False,
+) -> dict:
+    high_traps = random.sample(list(HIGH_NUMBER_RANGE), HIGH_TRAP_COUNT)
+    if force_100_trap and 100 not in high_traps:
+        high_traps[random.randrange(len(high_traps))] = 100
+
+    traps = set(high_traps)
     traps.update(
         random.sample(
             list(LOW_NUMBER_RANGE),
@@ -51,6 +60,11 @@ def get_winner(game: dict) -> str | None:
 def record_completed_game(game: dict) -> None:
     player_one, player_two = game["players"]
     history = st.session_state.history
+    if 100 in game["traps"]:
+        st.session_state.games_without_100_trap = 0
+    else:
+        st.session_state.games_without_100_trap += 1
+
     history.insert(
         0,
         {
@@ -216,6 +230,8 @@ if "game" not in st.session_state:
     st.session_state.game = None
 if "history" not in st.session_state:
     st.session_state.history = []
+if "games_without_100_trap" not in st.session_state:
+    st.session_state.games_without_100_trap = 0
 
 game_column, tournament_column = st.columns([2, 1], gap="large")
 
@@ -267,7 +283,12 @@ with game_column:
             elif mode == "Play with a friend" and not player_two:
                 st.error("Please enter your friend's name to start.")
             else:
-                st.session_state.game = new_game(mode, player_one, player_two)
+                st.session_state.game = new_game(
+                    mode,
+                    player_one,
+                    player_two,
+                    force_100_trap=st.session_state.games_without_100_trap >= 2,
+                )
                 st.rerun()
 
     else:
@@ -323,7 +344,12 @@ with game_column:
             show_result(game)
             rematch, fresh_game = st.columns(2)
             if rematch.button("🎮 Play again with same players", use_container_width=True):
-                st.session_state.game = new_game(game["mode"], player_one, player_two)
+                st.session_state.game = new_game(
+                    game["mode"],
+                    player_one,
+                    player_two,
+                    force_100_trap=st.session_state.games_without_100_trap >= 2,
+                )
                 st.rerun()
             fresh_game.button(
                 "👋 Start with new players",
